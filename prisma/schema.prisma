@@ -1,0 +1,128 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model with role-based access
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  password      String
+  role          String   @default("user") // "admin" or "user"
+  isActive      Boolean  @default(true)
+  avatar        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  conversations Conversation[]
+  analytics     Analytics[]
+}
+
+// AI Model configuration - fully controlled by admin
+model AIModel {
+  id              String   @id @default(cuid())
+  name            String   // Display name
+  provider        String   // "openai" or "anthropic"
+  modelId         String   // Actual model ID for API calls
+  description     String?
+  systemPrompt    String?  @default("You are a helpful assistant.")
+  maxTokens       Int      @default(4096)
+  temperature     Float    @default(0.7)
+  topP            Float    @default(1.0)
+  isActive        Boolean  @default(true)
+  isFree          Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  conversations   Conversation[]
+}
+
+// Conversation threads
+model Conversation {
+  id          String    @id @default(cuid())
+  title       String    @default("New Chat")
+  userId      String
+  modelId     String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model       AIModel   @relation(fields: [modelId], references: [id])
+  messages    Message[]
+}
+
+// Chat messages
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           String      // "user", "assistant", "system"
+  content        String
+  tokens         Int         @default(0)
+  createdAt      DateTime    @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+// Admin settings - global configuration
+model AdminSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+// Usage analytics
+model Analytics {
+  id          String   @id @default(cuid())
+  userId      String
+  modelId     String?
+  action      String   // "chat", "login", "signup", etc.
+  tokensUsed  Int      @default(0)
+  metadata    String?  // JSON string for additional data
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Theme configuration controlled by admin
+model ThemeConfig {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  primaryColor    String   @default("#10b981")
+  accentColor     String   @default("#8b5cf6")
+  backgroundColor String   @default("#0f172a")
+  textColor       String   @default("#f8fafc")
+  borderRadius    String   @default("0.75rem")
+  fontFamily      String   @default("Inter")
+  isActive        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// API Key management (encrypted)
+model APIKey {
+  id          String   @id @default(cuid())
+  provider    String   @unique // "openai", "anthropic"
+  key         String   // Encrypted API key
+  baseUrl     String?  // Custom API base URL (optional)
+  isActive    Boolean  @default(true)
+  lastUsed    DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Rate limiting configuration
+model RateLimit {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  maxRequests Int      @default(100)
+  windowMs    Int      @default(3600000) // 1 hour in ms
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
